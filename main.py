@@ -5,10 +5,11 @@ sitting in an oversized vintage teacup, a daisy behind one ear, paws on
 the rim, gazing straight at the viewer while the steam above curls into
 a heart. The image was generated in-session for this competition.
 
-This program does one thing: it places an exact copy of entry.png at
-/output/entry.png, then checks the copy against the competition gate
-(a whole PNG or JPEG, at most 1 MiB and 1024 by 1024 pixels) so both
-graded runs write identical, valid bytes. No network, no wall clock,
+This program does one thing: it validates entry.png against the
+competition gate first (failing fast with a clear error if the source
+image is missing or invalid), then places an exact copy of it at
+/output/entry.png and re-checks the copy, so both graded runs write
+identical, valid bytes. No network, no wall clock,
 no secrets: the only environment read is MAKEFUN_OUTPUT_DIR, a local
 stand-in for /output when running outside the grader.
 
@@ -78,6 +79,14 @@ def check_gate(path: Path) -> None:
 def main() -> None:
     here = Path(__file__).resolve().parent
     source = here / "entry.png"
+    if not source.is_file():
+        raise FileNotFoundError(
+            f"entry.png is missing beside main.py ({source}) — "
+            "the source image must exist before the entry can be built"
+        )
+    # Validate the source against the competition gate BEFORE copying,
+    # so a missing or invalid image fails fast instead of writing bad output.
+    check_gate(source)
     out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / "entry.png"
